@@ -6,9 +6,9 @@
 
 My design for a simple big data platform (**mysimbdp**) is as follows:
 
-* **mysimbdp-coredms**: A key component to store and manage data. For this, **MongoDB** is used because of its scalability and flexibility. It is a NoSQL and schema-less database that stores data in JSON-like documents, and is suitable to store both structured and unstructured data. It can also handle large amounts of data and easy to scale. Furthermore, MongoDB has good documentation and it is easy to implement with Python.
-* **mysimbdp-dataingest**: A key component to ingest data from data sources, in this case, from a CSV file, and store the data in **mysimbdp-coredms**. **Apache Kafka** is chosen as the messaging system to do the ingestion. Kafka is a distributed streaming platform that can handle big data and is scalable. It is widely used and also has great documentation.
-* **mysimbdp-daas**: A component which is used to store and read data from/into **mysimbdp-coredms**. For this component, **MongoDB Compass** is picked for its simplicity and ease of use.
+- **mysimbdp-coredms**: A key component to store and manage data. For this, **MongoDB** is used because of its scalability and flexibility. It is a NoSQL and schema-less database that stores data in JSON-like documents, and is suitable to store both structured and unstructured data. It can also handle large amounts of data and easy to scale. Furthermore, MongoDB has good documentation and it is easy to implement with Python.
+- **mysimbdp-dataingest**: A key component to ingest data from data sources, in this case, from a CSV file, and store the data in **mysimbdp-coredms**. **Apache Kafka** is chosen as the messaging system to do the ingestion. Kafka is a distributed streaming platform that can handle big data and is scalable. It is widely used and also has great documentation.
+- **mysimbdp-daas**: A component which is used to store and read data from/into **mysimbdp-coredms**. For this component, **MongoDB Compass** is picked for its simplicity and ease of use.
 
 </br>
 
@@ -37,3 +37,125 @@ To allow many tenants using **mysimbdp-dataingest** to push data into **mysimbdp
 </br>
 
 # **Part 2 - Implementation**
+
+## 1. Design, implement and explain one example of the data schema/structure for a tenant whose data will be stored into **mysimbdp-coredms**
+
+The dataset for the demo is a CSV file containing Taxi trips data from [Chicago Taxi Dataset](https://data.cityofchicago.org/Transportation/Taxi-Trips/wrvz-psew/data). The data schema for the dataset is as follows:
+
+| Column      | Data Type   |
+| ----------- | ----------- |
+| **Trip ID** | object      |
+| **Taxi ID** | object      |
+| **Trip Start Timestamp** | datetime64[ns] |
+| **Trip End Timestamp** | datetime64[ns] |
+| **Trip Seconds** | object |
+| **Trip Miles** | float64 |
+| **Pickup Census Tract** | float64 |
+| **Dropoff Census Tract** | float64 |
+| **Pickup Community Area** | float64 |
+| **Dropoff Community Area** | float64 |
+| **Fare** | object |
+| **Tips** | float64 |
+| **Tolls** | object |
+| **Extras** | object |
+| **Trip Total** | object |
+| **Payment Type** | object |
+| **Company** | object |
+| **Pickup Centroid Latitude** | float64 |
+| **Pickup Centroid Longitude** | float64 |
+| **Pickup Centroid Location** | object |
+| **Dropoff Centroid Latitude** | float64 |
+| **Dropoff Centroid Longitude** | float64 |
+| **Dropoff Centroid Location** | object |
+
+Below is an example of one of the records in the dataset:
+
+| Column      | Value   |
+| ----------- | ----------- |
+| **Trip ID** | 7092034544c29431e1aac6a810fcaadbc79390e8 |
+| **Taxi ID** | ddc301af37ee4eec4a70ce3ac1978ab0b8213660c4736e803249a72b090765e1ef6984cf55cd31547e1d4a89a682a97c07a3d75f541d31c27a87bba760ea01b3 |
+| **Trip Start Timestamp** | 01/11/2023 18:00 |
+| **Trip End Timestamp** | 01/11/2023 18:45 |
+| **Trip Seconds** | 2,700 |
+| **Trip Miles** | 1 |
+| **Pickup Census Tract** | 17031980000 |
+| **Dropoff Census Tract** | 17031081700 |
+| **Pickup Community Area** | 76 |
+| **Dropoff Community Area** | 8 |
+| **Fare** | 42 |
+| **Tips** | 9.3 |
+| **Tolls** | 0 |
+| **Extras** | 4 |
+| **Trip Total** | 55.3 |
+| **Payment Type** | Credit Card |
+| **Company** | Taxi Affiliation Services |
+| **Pickup Centroid Latitude** | 41.97907082 |
+| **Pickup Centroid Longitude** | -87.90303966 |
+| **Pickup Centroid Location** | POINT (-87.9030396611 41.9790708201) |
+| **Dropoff Centroid Latitude** | 41.89204214 |
+| **Dropoff Centroid Longitude** | -87.63186395 |
+| **Dropoff Centroid Location** | POINT (-87.6318639497 41.8920421365) |
+
+The data will be encoded into JSON format and stored in MongoDB, specifically, inside a collection called **mycollection** in **mydb** database. Here is an indexed record with the **_id** field added by MongoDB:
+
+![indexed-record](images/indexed-record.png)
+
+## 2. Given the data schema/structure of the tenant (Part 2, Point 1), design a strategy for data partitioning/sharding, explain the goal of the strategy (performance, data regulation and/or what), and explain your implementation for data partitioning/sharding together with your design for replication in Part 1, Point 4, in **mysimbdp-coredms**
+
+Normally, a sharded cluster would be created as part of a data partitioning/sharding strategy based on the data schema, and each shard would be a replica set made up of several nodes. Shard key should have a high cardinality, so in this case, it makes sense to use the **Trip ID** field as the shard key to evenly distribute the data among the cluster's nodes.
+
+However, for the sake of simplicity, I did not implement data partitioning/sharding in my setup. Instead, I just created a single replica set with 3 nodes. This ensures high availability and automated failover in the event of a node failure because the data is replicated across all 3 nodes.
+
+## 3. Assume that you are the tenant, write a **mysimbdp-dataingest** that takes data from your selected sources and stores the data into **mysimbdp-coredms**. Explain what would be the atomic data element/unit to be stored. Explain possible consistency options for writing data in your **mysimbdp-dataingest**
+
+The codes for the components in **mysimbdp-dataingest** are provided in the [code](/code/) directory. The atomic data element/unit to be stored is a JSON object representing a single record in the dataset.
+
+## 4. Given your deployment environment, measure and show the performance (e.g., response time, throughputs, and failure) of the tests for 1, 5, 10, .., n of concurrent **mysimbdp-dataingest** writing data into **mysimbdp-coredms** with different speeds/velocities together with the change of the number of nodes of **mysimbdp-coredms**. Indicate any performance differences due to the choice of consistency options
+
+### **Test 1**
+
+I did the first test by running 1 Kafka producer and **1** Kafka consumer writing data into the database (with a cluster of 3 nodes) with a batch size of 1000 records. The test was run for 11 minutes and I timed the execution time of the test by using the `time` command when running the producer.
+
+![test-1](images/execution-time_1consumer.png)
+
+In the mean time, I also used the command below to monitor the performance of the Kafka consumer:
+
+    watch -n1 bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --all-groups --describe
+
+As you can see in the `LAG` column, the consumer was able to keep up with the producer, with the lag events fluctuating between tens to only a few hundreds of events.
+
+![test-1](images/consuming-rate_1consumer.png)
+
+MongoDB Compass was also used to monitor the performance of the database. As the picture below, the database was able to handle the insertion rate of 1000 records/second consistently.
+
+![test-1](images/insert-performance-batchsize-1k_1consumer.png)
+
+</br>
+
+### **Test 2**
+
+Next, I ran the same test with **3** concurrent consumers. The execution time was around 16 minutes. The lag events were also fluctuating between tens to a few hundreds of events, indicating that the consumers were consuming the events at a rate almost identical to the rate of the producer. However, the isertion rate of the database was not as consistent as in the previous test.
+
+![test-2](images/execution-time_3consumers.png)
+![test-2](images/consuming-rate_3consumers.png)
+![test-2](images/insert-performance-batchsize-1k_3consumers.png)
+
+</br>
+
+### **Test 3**
+
+With **5** concurrent consumers, the execution time was longer at about 24 minutes. The lags across 5 consumers were mostly around tens of events, meaning that the consumers had no trouble keeping up with the producer. Yet, the insertion speed of the consumers to the database was even worse. It was very inconsistent.
+
+![test-3](images/execution-time_5consumers.png)
+![test-3](images/consuming-rate_5consumers.png)
+![test-3](images/insert-performance-batchsize-1k_5consumers.png)
+
+</br>
+
+## 5. Observing the performance and failure problems when you push a lot of data into **mysimbdp-coredms** (you do not need to worry about duplicated data in **mysimbdp**), propose the change of your deployment to avoid such problems (or explain why you do not have any problem with your deployment)
+
+When I tried to run the test with 5 concurrent consumers inserting data into the database cluster of 3 nodes, I observed that the performance of the platform was not as good as I expected, it was quite the opposite, actually. This was probably due to the fact that my machine was not powerful enough to handle the load of 5 concurrent consumers. The CPU usage was at 100% most of the time. To propose for a change, I would suggest to scale up the number of nodes in the database cluster, and also adjust the `write concern` of the secondaries to `w: 1` to improve the write performance of the database (since the default `write concern` is `w: majority`, which means the majority of the data-bearing members in the replica set must acknowledge a write operation before the operation returns successfully). Additionally, I would also suggest to implement data partitioning/sharding instead of just using a single replica set with 3 nodes. This would probably help to distribute the data evenly among the nodes in the cluster, and also improve the performance of the database.
+
+</br>
+
+# **Part 3 - Extension**

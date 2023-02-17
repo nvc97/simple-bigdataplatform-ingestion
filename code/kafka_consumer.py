@@ -1,3 +1,7 @@
+'''
+This code is based on the existing code from the course's tutorial from the following link:
+https://version.aalto.fi/gitlab/bigdataplatforms/cs-e4640/-/tree/master/tutorials/basickafka
+'''
 from confluent_kafka import Consumer
 from pymongo import MongoClient
 import argparse
@@ -24,8 +28,8 @@ if __name__ == '__main__':
     kafka_consumer.subscribe([args.topic])
 
 
-    # Connect to the MongoDB database
-    connection_string = 'mongodb://root:password@localhost:27017/'
+    # Connect to MongoDB
+    connection_string = 'mongodb://localhost:27017/?replicaSet=myReplicaSet&directConnection=true'
     client = MongoClient(connection_string)
     db = client['mydb']
     collection = db['mycollection']
@@ -50,7 +54,7 @@ if __name__ == '__main__':
             # Append the json object to the list
             docs.append(json_value)
             
-            # Insert docs into MongoDB when the batch size is reached
+            # Insert docs into MongoDB when the batch size is reached, then empty the list
             if len(docs) == batch_size:
                 collection.insert_many(docs)
                 docs = []    
@@ -60,7 +64,7 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         pass
     
-    # Insert any remaining docs into MongoDB
+    # Insert any remaining documents into MongoDB
     if len(docs) < batch_size:
         collection.insert_many(docs)
     

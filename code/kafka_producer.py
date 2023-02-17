@@ -1,3 +1,7 @@
+'''
+This code is based on the existing code from the course's tutorial from the following link:
+https://version.aalto.fi/gitlab/bigdataplatforms/cs-e4640/-/tree/master/tutorials/basickafka
+'''
 import argparse
 from confluent_kafka import Producer
 import pandas as pd
