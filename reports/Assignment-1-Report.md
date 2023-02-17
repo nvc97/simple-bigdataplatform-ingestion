@@ -28,7 +28,7 @@ To prevent a single-point-of-failure, I set up a replica set of 3 nodes for my M
 
 ## 4. You decide a pre-defined level of data replication for your tenants/customers. Explain the level of replication in your design, how many nodes are needed in the deployment of **mysimbdp-coredms** for your choice so that this component can work properly (e.g., the system still supports redundancy in the case of a failure of a node)
 
-As mentioned in the previous answer, the deployment of **mysimbdp-coredms** requires 3 nodes, namely *mongo1*, *mongo2*, and *mongo3*. The data is replicated in all 3 nodes, so in case of a failure of one of the nodes, the data is still available in the other two nodes. In my setup, I have configured *mongo1* to always be the primary node, and *mongo2* and *mongo3* as secondaries. In case *mongo1* goes down, either *mongo2* or *mongo3* will be elected as the new primary node. Then, when *mongo1* comes back up, it will become primary node again, and both *mongo2* and *mongo3* will go back to be secondary nodes.
+As mentioned in the previous answer, the deployment of **mysimbdp-coredms** requires 3 nodes, namely, *mongo1*, *mongo2*, and *mongo3*. The data is replicated in all 3 nodes, so in case of a failure of one of the nodes, the data is still available in the other two nodes. In my setup, I have configured *mongo1* to always be the primary node, and *mongo2* and *mongo3* as secondaries. In case *mongo1* goes down, either *mongo2* or *mongo3* will be elected as the new primary node. Then, when *mongo1* comes back up, it will become primary node again, and both *mongo2* and *mongo3* will go back to be secondary nodes.
 
 ## 5. Explain how would you scale **mysimbdp** to allow many tenants using **mysimbdp-dataingest** to push data into **mysimbdp**
 
@@ -156,6 +156,37 @@ With **5** concurrent consumers, the execution time was longer at about 24 minut
 
 When I tried to run the test with 5 concurrent consumers inserting data into the database cluster of 3 nodes, I observed that the performance of the platform was not as good as I expected, it was quite the opposite, actually. This was probably due to the fact that my machine was not powerful enough to handle the load of 5 concurrent consumers. The CPU usage was at 100% most of the time. To propose for a change, I would suggest to scale up the number of nodes in the database cluster, and also adjust the `write concern` of the secondaries to `w: 1` to improve the write performance of the database (since the default `write concern` is `w: majority`, which means the majority of the data-bearing members in the replica set must acknowledge a write operation before the operation returns successfully). Additionally, I would also suggest to implement data partitioning/sharding instead of just using a single replica set with 3 nodes. This would probably help to distribute the data evenly among the nodes in the cluster, and also improve the performance of the database.
 
+But in my particular case, I did not implement data partitioning/sharding. An easier solution could be trying to run a single MongoDB instance instead of a replica set, so the data would not be replicated across multiple nodes. This would likely improve the write speed of the database, but it would also mean that the database would not be highly available in the event of a node failure.
+
 </br>
 
 # **Part 3 - Extension**
+
+## 1. Using your **mysimbdp-coredms**, a single tenant can create many different databases/datasets. Assume that you want to support the tenant to manage metadata about the databases/datasets, what types of metadata you would like to support? Can you provide one example of using the metadata to find a dataset?
+
+For better management of the databases/datasets, the types of metadata I would like to support are *dataset name*, *dataset tags*, and *owner*.
+
+For instance, the following example is for a Taxi Trips dataset:
+
+    {
+        "dataset_name": "taxi_trips",
+        "dataset_tags": ["taxi", "trips", "chicago"],
+        "owner": "alice"
+    }
+
+That metadata can be used to find all the datasets that are owned by `alice`, have a name of `taxi_trips`, or have a tag of `taxi`.
+
+## 2.  Assume that each of your tenants/users will need a dedicated **mysimbdp-coredms**. Design the data schema of service information for **mysimbdp-coredms** that can be published into an existing registry (like ZooKeeper, consul or etcd) so that you can find information about which **mysimbdp-coredms** is for which tenants/users
+
+## 3. Explain how you would change the implementation of **mysimbdp-dataingest** (in Part 2) to integrate a service discovery feature (no implementation is required)
+
+Since I already used Kafka for the data ingestion, I would use Kafka's built-in Zookeeper for a service discovery feature. Clients can use Zookeeper client library to discover services and their information. The library offers APIs to list registered services, obtain information about particular services, and it also provides a service watcher to watch for changes in the service registry.
+
+## 4. Assume that now only **mysimbdp-daas** can read and write data into **mysimbdp-coredms**, how would you change your **mysimbdp-dataingest** (in Part 2) to work with **mysimbdp-daas**?
+
+I would change the implementation of **mysimbdp-dataingest** to use **Kafka Connect** in that case. Kafka Connect is a tool to stream data between Kafka and other systems. I would use Kafka Connect REST API to implement with **mysimbdp-daas**.
+
+## 5. Assume that you have both **mysimbdp-daas** and **mysimbdp-dataingest** available for tenants/users to write the data into **mysimbdp-coredms**. Explain and provide pros and cons of deployment examples suggesting when a tenant/user should use **mysimbdp-daas** and **mysimbdp-dataingest**
+
+- **mysimbdp-daas** would be a good choice for users who want to write data into the database in a simple and straightforward manner, without having to worry about the details of the implementation. It is also a good option for users who want to write data to the database in a batches rather than streaming it in. The pros of using **mysimbdp-daas** are that it is easy to use, plus, easy to implement. The cons, however, are that it is not as flexible as **mysimbdp-dataingest**, and it is also not as scalable.
+- Using **mysimbdp-dataingest** is more flexible and scalable, compared to **mysimbdp-daas**. It is suitable for people who want to have more control over the implementation, but that comes as a downside because it is not as easy to implement and use as **mysimbdp-daas**.
