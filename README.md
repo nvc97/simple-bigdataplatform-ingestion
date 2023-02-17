@@ -1,4 +1,4 @@
-# Assignment 1 100524936
+# Assignment-1-100524936
 
 This repository contains the codes and reports for Assignment 1 of 
 CS-E4640 Big Data Platforms.
