@@ -13,7 +13,6 @@ services:
     links:
       - mongo2
       - mongo3
-    restart: always
     entrypoint: [ "/usr/bin/mongod", "--bind_ip_all", "--replSet", "myReplicaSet" ]
     
   mongo2:
@@ -23,7 +22,6 @@ services:
       - mongoCluster
     ports:
       - "27018:27017"
-    restart: always
     entrypoint: [ "/usr/bin/mongod", "--bind_ip_all", "--replSet", "myReplicaSet" ]
   
   mongo3:
@@ -33,7 +31,6 @@ services:
       - mongoCluster
     ports:
       - "27019:27017"
-    restart: always
     entrypoint: [ "/usr/bin/mongod", "--bind_ip_all", "--replSet", "myReplicaSet" ]
 
 networks:
